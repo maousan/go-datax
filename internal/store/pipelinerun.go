@@ -84,6 +84,16 @@ func (s *Store) FinishPipelineRun(id int64, status, errorSummary string) error {
 	return s.FinishPipelineRunDetails(id, status, errorSummary, 0, 0, 0)
 }
 
+// FinishPipelineRunStatus 只更新终态，保留已经记录的运行计数。
+func (s *Store) FinishPipelineRunStatus(id int64, status, errorSummary string) error {
+	now := time.Now()
+	return s.db.Model(&PipelineRun{}).Where("id = ?", id).Updates(map[string]any{
+		"status":        status,
+		"error_summary": errorSummary,
+		"finished_at":   now,
+	}).Error
+}
+
 // FinishPipelineRunDetails 更新终态与计数。
 func (s *Store) FinishPipelineRunDetails(id int64, status, errorSummary string, readRecords, writeRecords, readBytes int64) error {
 	now := time.Now()

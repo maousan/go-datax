@@ -69,10 +69,6 @@ func (s *Server) mergePipelineRunLive(response *pipelineRunResponse) {
 	response.ReadRecords = event.ReadRecords
 	response.WriteRecords = event.WriteRecords
 	response.ReadBytes = event.ReadBytes
-	if event.Type == "done" {
-		response.Status = string(event.Status)
-		response.ErrorSummary = event.Error
-	}
 }
 
 func (s *Server) handleListPipelineRuns(w http.ResponseWriter, r *http.Request) {
@@ -162,6 +158,11 @@ func (s *Server) handlePipelineRunEvents(w http.ResponseWriter, r *http.Request)
 		}
 	}
 	if !active {
+		// The request may straddle the persist/finish boundary. Re-read the
+		// run so the fallback done event reflects the persisted terminal state.
+		if latest, err := s.dataStore.GetPipelineRun(id); err == nil {
+			run = latest
+		}
 		s.streamPipelineRunLogFile(w, flusher, run, offset)
 		return
 	}

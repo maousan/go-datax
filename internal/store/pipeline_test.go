@@ -197,3 +197,47 @@ func TestPipelineRunListAndStats(t *testing.T) {
 		t.Fatalf("runs = %+v total = %d", runs, total)
 	}
 }
+
+func TestFinishPipelineRunStatusPreservesCounters(t *testing.T) {
+	dataStore, err := Open(filepath.Join(t.TempDir(), "admin.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer dataStore.Close()
+
+	pipelineID := int64(9)
+	run := &PipelineRun{
+		PipelineID:    &pipelineID,
+		PipelineName:  "counters",
+		VersionNumber: 1,
+		Status:        PipelineRunStatusRunning,
+		Trigger:       PipelineRunTriggerSchedule,
+	}
+	if err := dataStore.CreatePipelineRun(run); err != nil {
+		t.Fatal(err)
+	}
+	if err := dataStore.FinishPipelineRunStatus(run.ID, PipelineRunStatusFailed, "超时"); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err := dataStore.GetPipelineRun(run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.Status != PipelineRunStatusFailed || loaded.ErrorSummary != "超时" || loaded.FinishedAt == nil {
+		t.Fatalf("status-only update = %+v", loaded)
+	}
+
+	if err := dataStore.FinishPipelineRunDetails(run.ID, PipelineRunStatusSucceeded, "", 12, 11, 120); err != nil {
+		t.Fatal(err)
+	}
+	if err := dataStore.FinishPipelineRunStatus(run.ID, PipelineRunStatusFailed, "覆盖状态"); err != nil {
+		t.Fatal(err)
+	}
+	loaded, err = dataStore.GetPipelineRun(run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if loaded.ReadRecords != 12 || loaded.WriteRecords != 11 || loaded.ReadBytes != 120 {
+		t.Fatalf("counters were reset: %+v", loaded)
+	}
+}

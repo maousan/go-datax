@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"log"
 	"os"
 	"sync"
 	"time"
@@ -172,13 +173,15 @@ func (s *Server) executePipelineRun(workerRunID string, run store.PipelineRun, o
 	stream := s.pipelineStreams
 	logFile, err := os.OpenFile(run.LogPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
-		s.pipelineStreams.publish(run.ID, worker.Event{
+		if persistErr := s.dataStore.FinishPipelineRunStatus(run.ID, store.PipelineRunStatusFailed, err.Error()); persistErr != nil {
+			log.Printf("更新 PipelineRun #%d 失败: %v", run.ID, persistErr)
+		}
+		stream.publish(run.ID, worker.Event{
 			Type:   "done",
 			Status: worker.StatusFailed,
 			Error:  err.Error(),
 		})
-		s.pipelineStreams.finish(run.ID)
-		_ = s.dataStore.FinishPipelineRun(run.ID, store.PipelineRunStatusFailed, err.Error())
+		stream.finish(run.ID)
 		cancelCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		_ = s.worker.CancelRun(cancelCtx, workerRunID)
 		cancel()
@@ -194,34 +197,72 @@ func (s *Server) executePipelineRun(workerRunID string, run store.PipelineRun, o
 	writeLog := logWriter.writeLog
 
 	writeLog("pipeline run #%d started (worker run %s)", run.ID, workerRunID)
-	gotDone := false
-	_, _, waitErr := s.worker.WaitRunEvents(context.Background(), workerRunID, func(event worker.Event) {
-		stream.publish(run.ID, event)
-		switch event.Type {
-		case "log":
-			writeLog("%s", event.Message)
-		case "done":
-			gotDone = true
+	var doneEvent *worker.Event
+	status, lastEvent, waitErr := s.worker.WaitRunEvents(context.Background(), workerRunID, func(event worker.Event) {
+		if event.Type == "done" {
+			doneEvent = &event
 			if event.Error != "" {
 				writeLog("done status=%s read=%d write=%d error=%s", event.Status, event.ReadRecords, event.WriteRecords, event.Error)
 			} else {
 				writeLog("done status=%s read=%d write=%d", event.Status, event.ReadRecords, event.WriteRecords)
 			}
+			return
+		}
+		stream.publish(run.ID, event)
+		if event.Type == "log" {
+			writeLog("%s", event.Message)
 		}
 	})
-	if waitErr != nil && !gotDone {
-		stream.publish(run.ID, worker.Event{
-			Type:   "done",
-			Status: worker.StatusFailed,
-			Error:  waitErr.Error(),
-		})
+	if waitErr != nil && doneEvent == nil {
+		// WaitRunEvents persists stream errors itself, but it returns before
+		// persisting when the worker client is unavailable.
+		if persistErr := s.dataStore.FinishPipelineRunDetails(run.ID, store.PipelineRunStatusFailed, waitErr.Error(),
+			lastEvent.ReadRecords, lastEvent.WriteRecords, lastEvent.ReadBytes); persistErr != nil {
+			writeLog("persist runner error: %v", persistErr)
+		}
+		doneEvent = &worker.Event{
+			Type:         "done",
+			Status:       worker.StatusFailed,
+			ReadRecords:  lastEvent.ReadRecords,
+			WriteRecords: lastEvent.WriteRecords,
+			ReadBytes:    lastEvent.ReadBytes,
+			Error:        waitErr.Error(),
+		}
 		writeLog("runner error: %v", waitErr)
+	} else if doneEvent == nil {
+		// The worker stream can end without a done event; WaitRunEvents has
+		// already persisted the terminal status, but not the last counters.
+		// Persist them so SSE and GET tell the same story.
+		storeStatus := string(status)
+		if status == worker.StatusQueued {
+			storeStatus = store.PipelineRunStatusRunning
+		}
+		if err := s.dataStore.FinishPipelineRunDetails(run.ID, storeStatus, lastEvent.Error,
+			lastEvent.ReadRecords, lastEvent.WriteRecords, lastEvent.ReadBytes); err != nil {
+			writeLog("persist terminal counters: %v", err)
+		}
+		doneEvent = &worker.Event{
+			Type:         "done",
+			Status:       status,
+			ReadRecords:  lastEvent.ReadRecords,
+			WriteRecords: lastEvent.WriteRecords,
+			ReadBytes:    lastEvent.ReadBytes,
+			Error:        lastEvent.Error,
+		}
 	}
 	if timedOut.Load() {
 		summary := fmt.Sprintf("运行超时（%s）", opts.Timeout)
-		_ = s.dataStore.FinishPipelineRun(run.ID, store.PipelineRunStatusFailed, summary)
+		if persistErr := s.dataStore.FinishPipelineRunStatus(run.ID, store.PipelineRunStatusFailed, summary); persistErr != nil {
+			writeLog("persist timeout: %v", persistErr)
+		}
+		doneEvent.Status = worker.StatusFailed
+		doneEvent.Error = summary
 		writeLog("timeout: %s", summary)
 	}
+	// Publish done only after the terminal status is persisted. This keeps
+	// GET /pipeline-runs/{id} from reporting a terminal status (without a
+	// finishedAt) while admission still sees the run as active.
+	stream.publish(run.ID, *doneEvent)
 	stream.finish(run.ID)
 	s.prunePipelineRuns()
 	willRetry := s.maybeRetryPipelineRun(run.ID)

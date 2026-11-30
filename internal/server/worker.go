@@ -210,12 +210,22 @@ func (s *workerSupervisor) WaitRunEvents(ctx context.Context, id string, onEvent
 				state, statusErr := client.Status(statusCtx, id)
 				cancel()
 				if statusErr == nil {
-					if state.Status.IsActive() {
-						s.finishRun(id, worker.StatusFailed, "worker stream ended before run completion")
-						return worker.StatusFailed, lastEvent, fmt.Errorf("worker stream ended before run completion")
+					event := worker.Event{
+						Type:         "done",
+						Status:       state.Status,
+						ReadRecords:  state.ReadRecords,
+						WriteRecords: state.WriteRecords,
+						ReadBytes:    state.ReadBytes,
+						Error:        state.Error,
 					}
-					s.finishRun(id, state.Status, state.Error)
-					return state.Status, lastEvent, nil
+					if state.Status.IsActive() {
+						event.Status = worker.StatusFailed
+						event.Error = "worker stream ended before run completion"
+						s.finishRunEvent(id, event)
+						return event.Status, event, fmt.Errorf("worker stream ended before run completion")
+					}
+					s.finishRunEvent(id, event)
+					return event.Status, event, nil
 				}
 				s.finishRun(id, worker.StatusFailed, statusErr.Error())
 				return worker.StatusFailed, lastEvent, statusErr

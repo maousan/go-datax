@@ -807,3 +807,78 @@ func TestPipelineResponseKeepsStaleTransformDraftReadable(t *testing.T) {
 		t.Fatalf("transforms = %+v", response.Transforms)
 	}
 }
+
+func TestPipelineImmediateRerunAfterPersistedTerminal(t *testing.T) {
+	_, handler, dataStore := newPipelineTestServer(t)
+	token := loginToken(t, handler, "admin", "secret")
+	base := t.TempDir()
+	var csv strings.Builder
+	csv.WriteString("id,name\n")
+	for index := 1; index <= 100; index++ {
+		fmt.Fprintf(&csv, "%d,row-%d\n", index, index)
+	}
+	if err := os.WriteFile(filepath.Join(base, "source.csv"), []byte(csv.String()), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	sinkPath := filepath.Join(t.TempDir(), "sink.db")
+	createPipelineTestTarget(t, sinkPath)
+	sourceID, sinkID := seedPipelineSourceAndSink(t, dataStore, base, "source.csv", sinkPath)
+
+	rec := authedJSONRequest(t, handler, http.MethodPost, "/api/v1/pipelines", token, map[string]any{
+		"name":     "fast-rerun",
+		"sourceId": sourceID,
+		"sinkId":   sinkID,
+	})
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("create status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+	var pipeline pipelineResponse
+	if err := json.Unmarshal(rec.Body.Bytes(), &pipeline); err != nil {
+		t.Fatal(err)
+	}
+	rec = authedJSONRequest(t, handler, http.MethodPost, "/api/v1/pipelines/"+itoa(pipeline.ID)+"/publish", token, nil)
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("publish status = %d, body = %s", rec.Code, rec.Body.String())
+	}
+
+	for iteration := 0; iteration < 10; iteration++ {
+		rec = authedJSONRequest(t, handler, http.MethodPost, "/api/v1/pipelines/"+itoa(pipeline.ID)+"/runs", token, nil)
+		if rec.Code != http.StatusAccepted {
+			t.Fatalf("iteration %d start status = %d, body = %s", iteration+1, rec.Code, rec.Body.String())
+		}
+		var started pipelineRunResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &started); err != nil {
+			t.Fatal(err)
+		}
+		if iteration == 0 {
+			sse := authedJSONRequest(t, handler, http.MethodGet,
+				"/api/v1/pipeline-runs/"+itoa(started.ID)+"/events", token, nil)
+			if sse.Code != http.StatusOK || !strings.Contains(sse.Body.String(), "event: done") {
+				t.Fatalf("SSE status = %d, body = %s", sse.Code, sse.Body.String())
+			}
+			persisted := pipelineRunByID(t, handler, token, started.ID)
+			if persisted.FinishedAt == nil {
+				t.Fatalf("SSE done before run was persisted: %+v", persisted)
+			}
+		}
+
+		deadline := time.Now().Add(10 * time.Second)
+		var run pipelineRunResponse
+		for {
+			run = pipelineRunByID(t, handler, token, started.ID)
+			if run.Status != store.PipelineRunStatusRunning && run.Status != store.PipelineRunStatusQueued {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("iteration %d run %d did not finish", iteration+1, started.ID)
+			}
+			time.Sleep(5 * time.Millisecond)
+		}
+		if run.FinishedAt == nil {
+			t.Fatalf("iteration %d terminal status %q without finishedAt", iteration+1, run.Status)
+		}
+		if run.Status != store.PipelineRunStatusSucceeded || run.WriteRecords != 100 {
+			t.Fatalf("iteration %d run = %+v", iteration+1, run)
+		}
+	}
+}
