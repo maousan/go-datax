@@ -1,0 +1,6 @@
+scenario,status,rows,transforms,median_wall_seconds,median_rows_per_second,peak_worker_rss_mib,peak_server_rss_mib,median_worker_cpu_percent,recovery_seconds,skip_reason,failure_reason
+a10k,measured,10000,0,0.059,169303,19.0,31.3,79.4,,,
+a100k,measured,100000,0,0.409,244591,20.0,31.4,129.9,0.459,,
+c0,measured,1000000,0,71.834,13921,31.2,36.1,63.6,,,
+c,measured,1000000,5,76.233,13118,36.2,36.3,66.1,75.710,,
+b,skipped,1000000,0,0.000,0,0.0,0.0,0.0,,MySQL/PostgreSQL JDBC DSN is not configured (-mysql-jdbc/-postgres-jdbc or BENCH_MYSQL_JDBC/BENCH_POSTGRES_JDBC); B skipped,

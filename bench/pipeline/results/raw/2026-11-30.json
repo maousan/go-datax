@@ -1,0 +1,496 @@
+{
+  "generatedAt": "2026-11-30T08:41:02Z",
+  "environment": {
+    "collectedAt": "2026-11-30T08:41:05Z",
+    "os": "Microsoft Windows 11 专业版",
+    "arch": "amd64",
+    "cpuModel": "Intel(R) Core(TM) i5-9600KF CPU @ 3.70GHz",
+    "cpuCores": 6,
+    "ramBytes": 51446976512,
+    "goVersion": "go1.26.0",
+    "gitCommit": "c053486762f94db918cea002a00606e2c525cf96",
+    "workerBinary": "C:\\Users\\Administrator\\AppData\\Local\\Temp\\go-datax-etl-worker-1796027378208576000.exe",
+    "workerStartupMs": 81.2,
+    "rssSampleInterval": "10ms"
+  },
+  "config": {
+    "warmupRuns": 1,
+    "measuredRuns": 3,
+    "recoveryEnabled": true,
+    "dataDir": "D:\\go-datax\\bench\\pipeline\\data"
+  },
+  "scenarios": [
+    {
+      "id": "a10k",
+      "name": "A CSV -\u003e CSV 10k rows",
+      "status": "measured",
+      "rows": 10000,
+      "transforms": 0,
+      "target": {
+        "maxWallSeconds": 0.5,
+        "maxRssMiB": 128
+      },
+      "warmup": [
+        {
+          "runId": 1,
+          "status": "succeeded",
+          "wallSeconds": 0.0603777,
+          "runSeconds": 0,
+          "readRecords": 10000,
+          "writeRecords": 10000,
+          "readBytes": 0,
+          "rowsPerSecond": 165624.0631888926,
+          "workerCpuSeconds": 0.046875,
+          "serverCpuSeconds": 0,
+          "peakWorkerRssBytes": 19898368,
+          "peakServerRssBytes": 34086912,
+          "cpuAvailable": true
+        }
+      ],
+      "runs": [
+        {
+          "runId": 2,
+          "status": "succeeded",
+          "wallSeconds": 0.0591829,
+          "runSeconds": 0,
+          "readRecords": 10000,
+          "writeRecords": 10000,
+          "readBytes": 0,
+          "rowsPerSecond": 168967.72547475708,
+          "workerCpuSeconds": 0.03125,
+          "serverCpuSeconds": 0.015625,
+          "peakWorkerRssBytes": 19963904,
+          "peakServerRssBytes": 32845824,
+          "cpuAvailable": true
+        },
+        {
+          "runId": 3,
+          "status": "succeeded",
+          "wallSeconds": 0.0582886,
+          "runSeconds": 0,
+          "readRecords": 10000,
+          "writeRecords": 10000,
+          "readBytes": 0,
+          "rowsPerSecond": 171560.13354240794,
+          "workerCpuSeconds": 0.046875,
+          "serverCpuSeconds": 0,
+          "peakWorkerRssBytes": 19963904,
+          "peakServerRssBytes": 32698368,
+          "cpuAvailable": true
+        },
+        {
+          "runId": 4,
+          "status": "succeeded",
+          "wallSeconds": 0.0590657,
+          "runSeconds": 0,
+          "readRecords": 10000,
+          "writeRecords": 10000,
+          "readBytes": 0,
+          "rowsPerSecond": 169302.99649373494,
+          "workerCpuSeconds": 0.046875,
+          "serverCpuSeconds": 0.03125,
+          "peakWorkerRssBytes": 19955712,
+          "peakServerRssBytes": 32391168,
+          "cpuAvailable": true
+        }
+      ],
+      "summary": {
+        "medianWallSeconds": 0.0590657,
+        "medianRowsPerSecond": 169302.99649373494,
+        "medianRunSeconds": 0,
+        "peakWorkerRssBytes": 19963904,
+        "peakServerRssBytes": 32845824,
+        "peakCombinedRssBytes": 52809728,
+        "medianWorkerCpuSeconds": 0.046875,
+        "medianWorkerCpuPercent": 79.36077960643826,
+        "cpuAvailable": true
+      },
+      "checks": [
+        {
+          "name": "wall time",
+          "target": "\u003c= 0.50s",
+          "actual": "0.059s",
+          "status": "pass"
+        },
+        {
+          "name": "worker peak RSS",
+          "target": "\u003c= 128 MiB",
+          "actual": "19.0 MiB",
+          "status": "pass"
+        },
+        {
+          "name": "worker cold start",
+          "target": "\u003c= 300ms",
+          "actual": "81ms",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "id": "a100k",
+      "name": "A CSV -\u003e CSV 100k rows",
+      "status": "measured",
+      "rows": 100000,
+      "transforms": 0,
+      "target": {
+        "maxWallSeconds": 2,
+        "minRowsPerSecond": 50000,
+        "maxRssMiB": 128,
+        "maxRecoverySeconds": 15
+      },
+      "warmup": [
+        {
+          "runId": 5,
+          "status": "succeeded",
+          "wallSeconds": 0.5294775,
+          "runSeconds": 0,
+          "readRecords": 100000,
+          "writeRecords": 100000,
+          "readBytes": 0,
+          "rowsPerSecond": 188865.43809699183,
+          "workerCpuSeconds": 0.625,
+          "serverCpuSeconds": 0.078125,
+          "peakWorkerRssBytes": 20267008,
+          "peakServerRssBytes": 32595968,
+          "cpuAvailable": true
+        }
+      ],
+      "runs": [
+        {
+          "runId": 6,
+          "status": "succeeded",
+          "wallSeconds": 0.4088453,
+          "runSeconds": 1,
+          "readRecords": 100000,
+          "writeRecords": 100000,
+          "readBytes": 0,
+          "rowsPerSecond": 244591.2916205714,
+          "workerCpuSeconds": 0.53125,
+          "serverCpuSeconds": 0.09375,
+          "peakWorkerRssBytes": 20475904,
+          "peakServerRssBytes": 32817152,
+          "cpuAvailable": true
+        },
+        {
+          "runId": 7,
+          "status": "succeeded",
+          "wallSeconds": 0.4074548,
+          "runSeconds": 0,
+          "readRecords": 100000,
+          "writeRecords": 100000,
+          "readBytes": 0,
+          "rowsPerSecond": 245425.99571780724,
+          "workerCpuSeconds": 0.625,
+          "serverCpuSeconds": 0,
+          "peakWorkerRssBytes": 20783104,
+          "peakServerRssBytes": 32911360,
+          "cpuAvailable": true
+        },
+        {
+          "runId": 8,
+          "status": "succeeded",
+          "wallSeconds": 0.684454,
+          "runSeconds": 1,
+          "readRecords": 100000,
+          "writeRecords": 100000,
+          "readBytes": 0,
+          "rowsPerSecond": 146101.85637018704,
+          "workerCpuSeconds": 0.640625,
+          "serverCpuSeconds": 0.078125,
+          "peakWorkerRssBytes": 20967424,
+          "peakServerRssBytes": 32911360,
+          "cpuAvailable": true
+        }
+      ],
+      "summary": {
+        "medianWallSeconds": 0.4088453,
+        "medianRowsPerSecond": 244591.2916205714,
+        "medianRunSeconds": 1,
+        "peakWorkerRssBytes": 20967424,
+        "peakServerRssBytes": 32911360,
+        "peakCombinedRssBytes": 53878784,
+        "medianWorkerCpuSeconds": 0.625,
+        "medianWorkerCpuPercent": 129.93912367342855,
+        "cpuAvailable": true
+      },
+      "recovery": {
+        "status": "measured",
+        "failureStatus": "failed",
+        "failureRunSeconds": 0.0379022,
+        "successRunSeconds": 0.4589439,
+        "recoverySeconds": 0.4594571,
+        "recoveryOverheadSeconds": 0.0005131999999999914,
+        "failureError": "open source: open source file: open D:\\go-datax\\bench\\pipeline\\data\\rows-100000.txt: The system cannot find the file specified."
+      },
+      "checks": [
+        {
+          "name": "wall time",
+          "target": "\u003c= 2.00s",
+          "actual": "0.409s",
+          "status": "pass"
+        },
+        {
+          "name": "throughput",
+          "target": "\u003e= 50000 rows/s",
+          "actual": "244591 rows/s",
+          "status": "pass"
+        },
+        {
+          "name": "worker peak RSS",
+          "target": "\u003c= 128 MiB",
+          "actual": "20.0 MiB",
+          "status": "pass"
+        },
+        {
+          "name": "recovery",
+          "target": "\u003c= 15s",
+          "actual": "0.459s",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "id": "c0",
+      "name": "C reference file -\u003e SQLite 1M rows, no transforms",
+      "status": "measured",
+      "rows": 1000000,
+      "transforms": 0,
+      "target": {},
+      "warmup": [
+        {
+          "runId": 11,
+          "status": "succeeded",
+          "wallSeconds": 73.3149312,
+          "runSeconds": 73,
+          "readRecords": 1000000,
+          "writeRecords": 1000000,
+          "readBytes": 0,
+          "rowsPerSecond": 13639.78637955811,
+          "workerCpuSeconds": 46.359375,
+          "serverCpuSeconds": 1.640625,
+          "peakWorkerRssBytes": 30298112,
+          "peakServerRssBytes": 37015552,
+          "cpuAvailable": true
+        }
+      ],
+      "runs": [
+        {
+          "runId": 12,
+          "status": "succeeded",
+          "wallSeconds": 74.808713,
+          "runSeconds": 74,
+          "readRecords": 1000000,
+          "writeRecords": 1000000,
+          "readBytes": 0,
+          "rowsPerSecond": 13367.42686644001,
+          "workerCpuSeconds": 46.15625,
+          "serverCpuSeconds": 1.71875,
+          "peakWorkerRssBytes": 31211520,
+          "peakServerRssBytes": 36921344,
+          "cpuAvailable": true
+        },
+        {
+          "runId": 13,
+          "status": "succeeded",
+          "wallSeconds": 71.7335201,
+          "runSeconds": 71,
+          "readRecords": 1000000,
+          "writeRecords": 1000000,
+          "readBytes": 0,
+          "rowsPerSecond": 13940.484150310085,
+          "workerCpuSeconds": 46.0625,
+          "serverCpuSeconds": 1.828125,
+          "peakWorkerRssBytes": 31064064,
+          "peakServerRssBytes": 37601280,
+          "cpuAvailable": true
+        },
+        {
+          "runId": 14,
+          "status": "succeeded",
+          "wallSeconds": 71.8338429,
+          "runSeconds": 72,
+          "readRecords": 1000000,
+          "writeRecords": 1000000,
+          "readBytes": 0,
+          "rowsPerSecond": 13921.01493709729,
+          "workerCpuSeconds": 45.65625,
+          "serverCpuSeconds": 5.34375,
+          "peakWorkerRssBytes": 32686080,
+          "peakServerRssBytes": 37826560,
+          "cpuAvailable": true
+        }
+      ],
+      "summary": {
+        "medianWallSeconds": 71.8338429,
+        "medianRowsPerSecond": 13921.01493709729,
+        "medianRunSeconds": 72,
+        "peakWorkerRssBytes": 32686080,
+        "peakServerRssBytes": 37826560,
+        "peakCombinedRssBytes": 70512640,
+        "medianWorkerCpuSeconds": 46.0625,
+        "medianWorkerCpuPercent": 63.558133822184814,
+        "cpuAvailable": true
+      }
+    },
+    {
+      "id": "c",
+      "name": "C file -\u003e SQLite 1M rows, 5 transforms",
+      "status": "measured",
+      "rows": 1000000,
+      "transforms": 5,
+      "target": {
+        "minRowsPerSecond": 25000,
+        "maxRssMiB": 320,
+        "maxRecoverySeconds": 90
+      },
+      "referenceId": "c0",
+      "warmup": [
+        {
+          "runId": 15,
+          "status": "succeeded",
+          "wallSeconds": 74.7379278,
+          "runSeconds": 75,
+          "readRecords": 1000000,
+          "writeRecords": 1000000,
+          "readBytes": 0,
+          "rowsPerSecond": 13380.087318931528,
+          "workerCpuSeconds": 52.09375,
+          "serverCpuSeconds": 1.40625,
+          "peakWorkerRssBytes": 33337344,
+          "peakServerRssBytes": 38273024,
+          "cpuAvailable": true
+        }
+      ],
+      "runs": [
+        {
+          "runId": 16,
+          "status": "succeeded",
+          "wallSeconds": 75.5838252,
+          "runSeconds": 76,
+          "readRecords": 1000000,
+          "writeRecords": 1000000,
+          "readBytes": 0,
+          "rowsPerSecond": 13230.343891089544,
+          "workerCpuSeconds": 51.015625,
+          "serverCpuSeconds": 1.328125,
+          "peakWorkerRssBytes": 34021376,
+          "peakServerRssBytes": 37933056,
+          "cpuAvailable": true
+        },
+        {
+          "runId": 17,
+          "status": "succeeded",
+          "wallSeconds": 76.2334987,
+          "runSeconds": 76,
+          "readRecords": 1000000,
+          "writeRecords": 1000000,
+          "readBytes": 0,
+          "rowsPerSecond": 13117.59288308776,
+          "workerCpuSeconds": 50.40625,
+          "serverCpuSeconds": 0.96875,
+          "peakWorkerRssBytes": 34521088,
+          "peakServerRssBytes": 37613568,
+          "cpuAvailable": true
+        },
+        {
+          "runId": 18,
+          "status": "succeeded",
+          "wallSeconds": 77.4344527,
+          "runSeconds": 78,
+          "readRecords": 1000000,
+          "writeRecords": 1000000,
+          "readBytes": 0,
+          "rowsPerSecond": 12914.14822642635,
+          "workerCpuSeconds": 49.90625,
+          "serverCpuSeconds": 9.421875,
+          "peakWorkerRssBytes": 37969920,
+          "peakServerRssBytes": 38035456,
+          "cpuAvailable": true
+        }
+      ],
+      "summary": {
+        "medianWallSeconds": 76.2334987,
+        "medianRowsPerSecond": 13117.59288308776,
+        "medianRunSeconds": 76,
+        "peakWorkerRssBytes": 37969920,
+        "peakServerRssBytes": 38035456,
+        "peakCombinedRssBytes": 76005376,
+        "medianWorkerCpuSeconds": 50.40625,
+        "medianWorkerCpuPercent": 66.12086662631424,
+        "cpuAvailable": true
+      },
+      "recovery": {
+        "status": "measured",
+        "failureStatus": "failed",
+        "failureRunSeconds": 0.033432,
+        "successRunSeconds": 75.7087726,
+        "recoverySeconds": 75.709835,
+        "recoveryOverheadSeconds": 0.0010623999999950229,
+        "failureError": "open source: open source file: open D:\\go-datax\\bench\\pipeline\\data\\rows-1000000.txt: The system cannot find the file specified."
+      },
+      "checks": [
+        {
+          "name": "throughput",
+          "target": "\u003e= 25000 rows/s",
+          "actual": "13118 rows/s",
+          "status": "fail"
+        },
+        {
+          "name": "worker peak RSS",
+          "target": "\u003c= 320 MiB",
+          "actual": "36.2 MiB",
+          "status": "pass"
+        },
+        {
+          "name": "recovery",
+          "target": "\u003c= 90s",
+          "actual": "75.710s",
+          "status": "pass"
+        },
+        {
+          "name": "transform wall regression",
+          "target": "\u003c= 10%",
+          "actual": "6.1%",
+          "status": "pass"
+        },
+        {
+          "name": "transform CPU share",
+          "target": "\u003c= 25%",
+          "actual": "8.6%",
+          "status": "pass"
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "name": "B MySQL -\u003e PostgreSQL 1M rows, 4 splits",
+      "status": "skipped",
+      "skipReason": "MySQL/PostgreSQL JDBC DSN is not configured (-mysql-jdbc/-postgres-jdbc or BENCH_MYSQL_JDBC/BENCH_POSTGRES_JDBC); B skipped",
+      "rows": 1000000,
+      "transforms": 0,
+      "target": {
+        "maxWallSeconds": 25,
+        "minRowsPerSecond": 40000,
+        "maxRssMiB": 256,
+        "maxRecoverySeconds": 60
+      },
+      "summary": {
+        "medianWallSeconds": 0,
+        "medianRowsPerSecond": 0,
+        "medianRunSeconds": 0,
+        "peakWorkerRssBytes": 0,
+        "peakServerRssBytes": 0,
+        "peakCombinedRssBytes": 0,
+        "medianWorkerCpuSeconds": 0,
+        "medianWorkerCpuPercent": 0,
+        "cpuAvailable": false
+      }
+    }
+  ],
+  "notes": [
+    "Targets are design goals from issue #12, not external commitments.",
+    "rows/s uses PipelineRun writeRecords divided by the HTTP-to-terminal wall clock.",
+    "worker RSS is sampled every 10ms during a run; etl-server RSS includes the benchmark process.",
+    "Recovery disables the source (file rename or bench_source rename), waits for a failed run, restores it, and measures until the rerun succeeds."
+  ]
+}

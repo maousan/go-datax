@@ -136,7 +136,23 @@ measured runs by default.
   is not reported as runtime startup.
 
 Raw results are written to `bench/pipeline/results/raw/<file>.json` and `.csv`.
-The committed report is `bench/pipeline/results/2026-11-30-pipeline.md`.
+
+## Reference results
+
+The committed run is
+[`results/2026-11-30-pipeline.md`](results/2026-11-30-pipeline.md), with raw
+records in [`results/raw/2026-11-30.json`](results/raw/2026-11-30.json) and
+`.csv`.
+
+- A 10k/100k: all targets pass (0.059 s / 0.409 s, 244,591 rows/s at 100k,
+  19–20 MiB worker RSS, 81 ms startup).
+- B: gap, no MySQL/PostgreSQL DSN on the reference machine. The DataX baseline
+  for MySQL → PostgreSQL is 21,347 rows/s at 180.3 MB.
+- C: transform regression 6.1% and CPU share 8.6% pass; 13,118 rows/s on
+  SQLite misses the 25k target. A DB-sink C run is blocked by B's gap.
+
+The DataX reference baseline is
+[`bench/results/2026-11-24-baseline.md`](https://github.com/maousan/go-datax/blob/bench/perf-baseline/bench/results/2026-11-24-baseline.md).
 
 ## Modules
 
