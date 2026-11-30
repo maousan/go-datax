@@ -134,61 +134,29 @@ function ChartEmpty() {
   )
 }
 
-export default function MonitorPage() {
-  const monitor = useMonitor()
-  const snapshot = monitor.data
-  const samples = useMemo(() => snapshot?.samples ?? [], [snapshot])
-  const current = snapshot?.current
-
-  const chartData = useMemo(() => samples.map(toChartPoint), [samples])
-
-  if (monitor.isLoading && !snapshot) {
-    return (
-      <Card>
-        <Skeleton animation text={{ rows: 12 }} />
-      </Card>
-    )
-  }
-
-  if (!snapshot || !current) {
-    return (
-      <Alert
-        type="error"
-        content="读取服务监控数据失败，请稍后重试"
-        action={
-          <Button size="small" onClick={() => monitor.refetch()}>
-            重试
-          </Button>
-        }
-      />
-    )
-  }
-
-  const hasChart = chartData.length >= 2
-  const lastUpdated = samples.length > 0 ? formatTime(samples[samples.length - 1].time) : '-'
-
+function ProcessGrid({
+  title,
+  subtitle,
+  current,
+  data,
+  idPrefix,
+}: {
+  title: string
+  subtitle?: string
+  current: MonitorSample
+  data: ChartPoint[]
+  idPrefix: string
+}) {
+  const hasChart = data.length >= 2
   return (
-    <div className={styles.page}>
-      <div className={styles.toolbar}>
-        <Typography.Text type="secondary">
-          每 {snapshot.intervalSeconds} 秒采样一次 · 保留最近{' '}
-          {Math.max(1, Math.round(snapshot.retentionSeconds / 60))} 分钟 · {snapshot.goVersion} ·
-          已运行 {formatSeconds(snapshot.uptimeSeconds)}
-        </Typography.Text>
-        <Space size={12}>
-          <Typography.Text type="secondary">更新于 {lastUpdated}</Typography.Text>
-          <Button
-            size="small"
-            icon={<IconRefresh />}
-            loading={monitor.isFetching}
-            onClick={() => monitor.refetch()}
-          >
-            刷新
-          </Button>
-        </Space>
-      </div>
-
-      <div className={styles.grid}>
+    <div>
+      <Space align="center" size={12} style={{ margin: '4px 0 8px' }}>
+        <Typography.Title heading={6} style={{ margin: 0 }}>
+          {title}
+        </Typography.Title>
+        {subtitle ? <Typography.Text type="secondary">{subtitle}</Typography.Text> : null}
+      </Space>
+            <div className={styles.grid}>
         <MetricCard
           title="处理器监控"
           stats={[
@@ -198,9 +166,9 @@ export default function MonitorPage() {
         >
           {hasChart ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={CHART_MARGIN}>
+              <AreaChart data={data} margin={CHART_MARGIN}>
                 <defs>
-                  <linearGradient id="monitorCpuArea" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id={`${idPrefix}CpuArea`} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor={COLORS.blue} stopOpacity={0.28} />
                     <stop offset="95%" stopColor={COLORS.blue} stopOpacity={0} />
                   </linearGradient>
@@ -224,7 +192,7 @@ export default function MonitorPage() {
                   name="CPU 使用率"
                   stroke={COLORS.blue}
                   strokeWidth={2}
-                  fill="url(#monitorCpuArea)"
+                  fill={`url(#${idPrefix}CpuArea)`}
                   dot={false}
                   activeDot={{ r: 3 }}
                   isAnimationActive={false}
@@ -246,7 +214,7 @@ export default function MonitorPage() {
         >
           {hasChart ? (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData} margin={CHART_MARGIN}>
+              <LineChart data={data} margin={CHART_MARGIN}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E6EB" />
                 <XAxis dataKey="label" {...AXIS_PROPS} tickFormatter={minuteLabel} minTickGap={48} />
                 <YAxis {...AXIS_PROPS} width={44} allowDecimals={false} />
@@ -294,7 +262,7 @@ export default function MonitorPage() {
         >
           {hasChart ? (
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData} margin={CHART_MARGIN}>
+              <LineChart data={data} margin={CHART_MARGIN}>
                 <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#E5E6EB" />
                 <XAxis dataKey="label" {...AXIS_PROPS} tickFormatter={minuteLabel} minTickGap={48} />
                 <YAxis {...AXIS_PROPS} width={44} allowDecimals={false} />
@@ -370,9 +338,9 @@ export default function MonitorPage() {
         >
           {hasChart ? (
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={chartData} margin={CHART_MARGIN}>
+              <AreaChart data={data} margin={CHART_MARGIN}>
                 <defs>
-                  <linearGradient id="monitorHeapArea" x1="0" y1="0" x2="0" y2="1">
+                  <linearGradient id={`${idPrefix}HeapArea`} x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor={COLORS.blue} stopOpacity={0.28} />
                     <stop offset="95%" stopColor={COLORS.blue} stopOpacity={0} />
                   </linearGradient>
@@ -402,7 +370,7 @@ export default function MonitorPage() {
                   name="已使用"
                   stroke={COLORS.blue}
                   strokeWidth={2}
-                  fill="url(#monitorHeapArea)"
+                  fill={`url(#${idPrefix}HeapArea)`}
                   dot={false}
                   activeDot={{ r: 3 }}
                   isAnimationActive={false}
@@ -414,6 +382,84 @@ export default function MonitorPage() {
           )}
         </MetricCard>
       </div>
+    </div>
+  )
+}
+
+export default function MonitorPage() {
+  const monitor = useMonitor()
+  const snapshot = monitor.data
+  const samples = useMemo(() => snapshot?.samples ?? [], [snapshot])
+  const current = snapshot?.current
+
+  const chartData = useMemo(() => samples.map(toChartPoint), [samples])
+  const worker = snapshot?.worker
+  const workerChartData = useMemo(
+    () => (worker?.samples ?? []).map(toChartPoint),
+    [worker],
+  )
+
+  if (monitor.isLoading && !snapshot) {
+    return (
+      <Card>
+        <Skeleton animation text={{ rows: 12 }} />
+      </Card>
+    )
+  }
+
+  if (!snapshot || !current) {
+    return (
+      <Alert
+        type="error"
+        content="读取服务监控数据失败，请稍后重试"
+        action={
+          <Button size="small" onClick={() => monitor.refetch()}>
+            重试
+          </Button>
+        }
+      />
+    )
+  }
+
+  const lastUpdated = samples.length > 0 ? formatTime(samples[samples.length - 1].time) : '-'
+
+  return (
+    <div className={styles.page}>
+      <div className={styles.toolbar}>
+        <Typography.Text type="secondary">
+          每 {snapshot.intervalSeconds} 秒采样一次 · 保留最近{' '}
+          {Math.max(1, Math.round(snapshot.retentionSeconds / 60))} 分钟 · {snapshot.goVersion} ·
+          已运行 {formatSeconds(snapshot.uptimeSeconds)}
+        </Typography.Text>
+        <Space size={12}>
+          <Typography.Text type="secondary">更新于 {lastUpdated}</Typography.Text>
+          <Button
+            size="small"
+            icon={<IconRefresh />}
+            loading={monitor.isFetching}
+            onClick={() => monitor.refetch()}
+          >
+            刷新
+          </Button>
+        </Space>
+      </div>
+
+      <ProcessGrid title="etl-server" current={current} data={chartData} idPrefix="server" />
+
+      {worker?.available && worker.current ? (
+        <ProcessGrid
+          title="etl-worker"
+          subtitle={`${worker.goVersion} · 已运行 ${formatSeconds(worker.uptimeSeconds)}`}
+          current={worker.current}
+          data={workerChartData}
+          idPrefix="worker"
+        />
+      ) : (
+        <Alert
+          type="warning"
+          content={`etl-worker 指标不可用${worker?.error ? `：${worker.error}` : ''}`}
+        />
+      )}
     </div>
   )
 }

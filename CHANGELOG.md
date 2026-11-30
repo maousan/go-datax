@@ -91,6 +91,11 @@ All notable changes to this project will be documented in this file.
   - 新增 `/api/v1/pipeline-schedules`、`POST /api/v1/pipelines/{id}/schedules` CRUD；调度变更自动重载内存调度器
   - 新增 ETL「调度」页面与 Pipeline 详情「调度」tab，支持新增/编辑/启停/删除；Pipeline 详情新增「排队运行」
   - 服务停机期间错过的 cron 触发不补跑，恢复后从下一次计划时间继续
+- **etl-worker 运行时指标聚合**:
+  - `etl-worker` 新增认证的 `GET /v1/metrics`，返回 CPU/核心数/协程/GC/内存/运行时长与 Go 版本
+  - `etl-server` 按现有 10 秒采样、15 分钟窗口同时采集自身与 worker，`GET /api/v1/monitor` 返回 `worker` 快照
+  - worker 不可用时监控快照标记 `available=false` 并保留本地历史，UI 显示降级提示
+  - 「服务监控」页分组展示 etl-server 与 etl-worker 的处理器、协程、协程状态和内存趋势
 - **告警来源标记与 Pipeline 事件**:
   - `AlertLog` 新增 `source_kind` 与可空的 Pipeline/PipelineRun/版本字段；旧日志按 DataX 兼容，不迁移、不破坏
   - Pipeline 运行结束发送 failed/succeeded/canceled/recovered 事件；失败但会自动重试时不提前告警，最终失败或重试成功才发送
