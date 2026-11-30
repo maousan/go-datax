@@ -153,6 +153,7 @@ func main() {
 	err = httpServer.ListenAndServe()
 	srv.StopScheduler()
 	srv.StopWorker()
+	srv.StopMonitor()
 	if err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatalf("服务启动失败: %v", err)
 	}

@@ -271,6 +271,15 @@ func (s *workerSupervisor) CancelPipelineRun(ctx context.Context, pipelineRunID 
 	return s.CancelRun(ctx, workerRunID)
 }
 
+// Metrics fetches the worker process metrics.
+func (s *workerSupervisor) Metrics(ctx context.Context) (worker.Metrics, error) {
+	client, err := s.currentClient()
+	if err != nil {
+		return worker.Metrics{}, err
+	}
+	return client.Metrics(ctx)
+}
+
 // RunStatus returns the last known status of a diagnostic or pipeline run.
 func (s *workerSupervisor) RunStatus(id string) worker.RunStatus {
 	s.mu.Lock()

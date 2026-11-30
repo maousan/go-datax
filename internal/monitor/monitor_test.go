@@ -129,3 +129,18 @@ func TestSamplerStartCollectsImmediatelyAndStops(t *testing.T) {
 	s.Stop()
 	s.Stop() // 重复调用应安全
 }
+
+func TestSampleNow(t *testing.T) {
+	sampler := New(time.Second, time.Minute)
+	first := sampler.SampleNow()
+	if first.Time.IsZero() || first.Goroutines <= 0 || first.Cores <= 0 {
+		t.Fatalf("first sample = %+v", first)
+	}
+	second := sampler.SampleNow()
+	if !second.Time.After(first.Time) && !second.Time.Equal(first.Time) {
+		t.Fatalf("second sample time = %v, first = %v", second.Time, first.Time)
+	}
+	if snapshot := sampler.Snapshot(); len(snapshot.Samples) != 2 {
+		t.Fatalf("samples = %d, want 2", len(snapshot.Samples))
+	}
+}

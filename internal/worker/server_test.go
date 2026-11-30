@@ -146,3 +146,30 @@ func TestServerCancelStopsRun(t *testing.T) {
 		t.Fatalf("done status = %q, want canceled (%s)", done.Status, done.Error)
 	}
 }
+
+func TestServerMetricsEndpoint(t *testing.T) {
+	ts, client := startWorkerServer(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+
+	metrics, err := client.Metrics(ctx)
+	if err != nil {
+		t.Fatalf("Metrics() failed: %v", err)
+	}
+	if metrics.Sample.Goroutines <= 0 || metrics.Sample.Cores <= 0 ||
+		metrics.Sample.Time.IsZero() || metrics.GoVersion == "" {
+		t.Fatalf("metrics = %+v", metrics)
+	}
+	if metrics.UptimeSeconds < 0 {
+		t.Fatalf("uptime = %d", metrics.UptimeSeconds)
+	}
+
+	resp, err := http.Get(ts.URL + "/v1/metrics")
+	if err != nil {
+		t.Fatalf("unauth metrics request: %v", err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("unauth metrics status = %d, want 401", resp.StatusCode)
+	}
+}

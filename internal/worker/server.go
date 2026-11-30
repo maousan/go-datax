@@ -8,9 +8,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/longkeyy/go-datax/internal/monitor"
 )
 
 const bearerPrefix = "Bearer "
@@ -22,13 +25,20 @@ const (
 
 // Server exposes the worker protocol over HTTP.
 type Server struct {
-	token   string
-	manager *runManager
+	token     string
+	manager   *runManager
+	metrics   *monitor.Sampler
+	startedAt time.Time
 }
 
 // NewServer creates a worker HTTP server. The token must be non-empty.
 func NewServer(token string) *Server {
-	return &Server{token: token, manager: newRunManager()}
+	return &Server{
+		token:     token,
+		manager:   newRunManager(),
+		metrics:   monitor.New(monitor.DefaultInterval, monitor.DefaultRetention),
+		startedAt: time.Now(),
+	}
 }
 
 // Handler returns the authenticated worker routes.
@@ -41,6 +51,7 @@ func (s *Server) Handler() http.Handler {
 		})
 	})
 	mux.Handle("POST /v1/runs", s.auth(http.HandlerFunc(s.handleStart)))
+	mux.Handle("GET /v1/metrics", s.auth(http.HandlerFunc(s.handleMetrics)))
 	mux.Handle("GET /v1/runs/{id}", s.auth(http.HandlerFunc(s.handleStatus)))
 	mux.Handle("POST /v1/runs/{id}/cancel", s.auth(http.HandlerFunc(s.handleCancel)))
 	mux.Handle("GET /v1/runs/{id}/events", s.auth(http.HandlerFunc(s.handleEvents)))
@@ -56,6 +67,16 @@ func (s *Server) auth(next http.Handler) http.Handler {
 			return
 		}
 		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) handleMetrics(w http.ResponseWriter, r *http.Request) {
+	// CPU percent is a probe-driven delta: the sampler expects etl-server to
+	// call this endpoint on its fixed monitoring cadence.
+	writeJSON(w, http.StatusOK, Metrics{
+		Sample:        s.metrics.SampleNow(),
+		GoVersion:     runtime.Version(),
+		UptimeSeconds: int64(time.Since(s.startedAt).Seconds()),
 	})
 }
 

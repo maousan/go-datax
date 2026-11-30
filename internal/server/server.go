@@ -31,6 +31,7 @@ type Server struct {
 	scheduler         *collectScheduler
 	pipelineScheduler *pipelineScheduler
 	worker            *workerSupervisor
+	workerMetrics     *workerMetricsMonitor
 	pipelineStreams   *pipelineStreamHub
 	pipelineRunLocks  sync.Map
 	monitor           *monitor.Sampler
@@ -74,6 +75,8 @@ func New(cfg Config, version string, assets fs.FS, dataStore *store.Store, execu
 	s.worker = newWorkerSupervisor(cfg.Worker, dataStore)
 	s.monitor = monitor.New(monitor.DefaultInterval, monitor.DefaultRetention)
 	s.monitor.Start()
+	s.workerMetrics = newWorkerMetricsMonitor(s)
+	s.workerMetrics.Start()
 	s.applySavedRuntimeSettings()
 	s.prunePipelineRuns()
 
@@ -109,6 +112,7 @@ func (s *Server) StartWorker() error {
 	if err := s.worker.Start(); err != nil {
 		return err
 	}
+	s.workerMetrics.CollectNow()
 	s.resumePipelineQueues()
 	return nil
 }
@@ -117,6 +121,16 @@ func (s *Server) StartWorker() error {
 func (s *Server) StopWorker() {
 	if s.worker != nil {
 		s.worker.Stop()
+	}
+}
+
+// StopMonitor 停止进程监控采样。
+func (s *Server) StopMonitor() {
+	if s.monitor != nil {
+		s.monitor.Stop()
+	}
+	if s.workerMetrics != nil {
+		s.workerMetrics.Stop()
 	}
 }
 

@@ -60,6 +60,7 @@ type Snapshot struct {
 // Sampler 周期性采集进程指标并保留最近一段时间的历史。
 type Sampler struct {
 	mu        sync.Mutex
+	collectMu sync.Mutex
 	interval  time.Duration
 	retention time.Duration
 	maxItems  int
@@ -145,6 +146,25 @@ func (s *Sampler) Stop() {
 	})
 }
 
+// Settings returns the configured sampling interval and retention window.
+func (s *Sampler) Settings() (time.Duration, time.Duration) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.interval, s.retention
+}
+
+// SampleNow collects and returns a fresh sample immediately. It is useful for
+// remote probes that need process metrics without starting a local ticker.
+func (s *Sampler) SampleNow() Sample {
+	s.collect()
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.samples) == 0 {
+		return Sample{Cores: runtime.NumCPU()}
+	}
+	return s.samples[len(s.samples)-1]
+}
+
 // Snapshot 返回当前指标和窗口内的历史采样。
 func (s *Sampler) Snapshot() Snapshot {
 	s.mu.Lock()
@@ -169,6 +189,9 @@ func (s *Sampler) Snapshot() Snapshot {
 }
 
 func (s *Sampler) collect() {
+	s.collectMu.Lock()
+	defer s.collectMu.Unlock()
+
 	now := s.now()
 
 	var mem runtime.MemStats

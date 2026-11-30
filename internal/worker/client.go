@@ -57,6 +57,27 @@ func (c *Client) Health(ctx context.Context) error {
 	return nil
 }
 
+// Metrics fetches the worker's current process metrics.
+func (c *Client) Metrics(ctx context.Context) (Metrics, error) {
+	req, err := c.newRequest(ctx, http.MethodGet, "/v1/metrics", nil)
+	if err != nil {
+		return Metrics{}, err
+	}
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return Metrics{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return Metrics{}, fmt.Errorf("worker metrics: HTTP %d: %s", resp.StatusCode, readBody(resp.Body))
+	}
+	var metrics Metrics
+	if err := json.NewDecoder(resp.Body).Decode(&metrics); err != nil {
+		return Metrics{}, fmt.Errorf("decode worker metrics: %w", err)
+	}
+	return metrics, nil
+}
+
 // StartRun submits a diagnostic or pipeline run and returns its id.
 func (c *Client) StartRun(ctx context.Context, spec RunSpec) (string, error) {
 	payload, err := json.Marshal(spec)

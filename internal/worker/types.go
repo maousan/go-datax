@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"github.com/longkeyy/go-datax/internal/connector"
+	"github.com/longkeyy/go-datax/internal/monitor"
 	"github.com/longkeyy/go-datax/internal/transform"
 )
 
@@ -20,6 +21,13 @@ const (
 
 // ProtocolVersion is bumped when the worker HTTP protocol changes incompatibly.
 const ProtocolVersion = 2
+
+// Metrics is the worker process metrics snapshot exposed to etl-server.
+type Metrics struct {
+	Sample        monitor.Sample `json:"sample"`
+	GoVersion     string         `json:"goVersion"`
+	UptimeSeconds int64          `json:"uptimeSeconds"`
+}
 
 // ListenAddressPrefix is printed by etl-worker and parsed by etl-server.
 const ListenAddressPrefix = "etl-worker listening on "

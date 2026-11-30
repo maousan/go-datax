@@ -1,8 +1,21 @@
 package server
 
-import "net/http"
+import (
+	"net/http"
 
-// handleMonitor 返回进程运行时指标快照（CPU、协程、内存等）。
+	"github.com/longkeyy/go-datax/internal/monitor"
+)
+
+type monitorResponse struct {
+	monitor.Snapshot
+	Worker WorkerMetricsSnapshot `json:"worker"`
+}
+
+// handleMonitor 返回 etl-server 与 etl-worker 的进程指标快照。
 func (s *Server) handleMonitor(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, s.monitor.Snapshot())
+	response := monitorResponse{Snapshot: s.monitor.Snapshot()}
+	if s.workerMetrics != nil {
+		response.Worker = s.workerMetrics.Snapshot()
+	}
+	writeJSON(w, http.StatusOK, response)
 }
