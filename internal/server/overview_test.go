@@ -171,3 +171,146 @@ func TestOverviewAggregation(t *testing.T) {
 		t.Errorf("readRecords = %d", overview.ReadRecords)
 	}
 }
+
+func TestOverviewMergesDataXAndPipelineScopes(t *testing.T) {
+	dataStore := openTestStore(t)
+	_, handler := newTestServerWithStore(t, map[string]string{
+		"index.html": "<html><body>app-shell</body></html>",
+	}, testAuthConfig(t), dataStore)
+	token := loginToken(t, handler, "admin", "secret")
+
+	job := createOverviewJob(t, dataStore, "datax-merged")
+	now := time.Now().Add(-2 * time.Hour)
+	seedOverviewRun(t, dataStore, job, store.RunStatusSucceeded, now, &store.RunProgress{ReadRecords: 100, ReadBytes: 1000})
+	seedOverviewRun(t, dataStore, job, store.RunStatusFailed, now.Add(-time.Minute), nil)
+
+	pipeline := &store.Pipeline{Name: "etl-merged", SourceID: 1, SinkID: 2}
+	if err := dataStore.CreatePipeline(pipeline); err != nil {
+		t.Fatal(err)
+	}
+	pipelineID := pipeline.ID
+	finished := now.Add(time.Minute)
+	pipelineRuns := []store.PipelineRun{
+		{
+			PipelineID: &pipelineID, PipelineName: pipeline.Name, VersionNumber: 1,
+			Status: store.PipelineRunStatusSucceeded, Trigger: store.PipelineRunTriggerManual,
+			StartedAt: now, FinishedAt: &finished, ReadRecords: 40, WriteRecords: 40, ReadBytes: 400,
+		},
+		{
+			PipelineID: &pipelineID, PipelineName: pipeline.Name, VersionNumber: 2,
+			Status: store.PipelineRunStatusFailed, Trigger: store.PipelineRunTriggerSchedule,
+			StartedAt: now.Add(2 * time.Minute), FinishedAt: &finished, ReadRecords: 10, WriteRecords: 0, ReadBytes: 100,
+		},
+	}
+	for i := range pipelineRuns {
+		if err := dataStore.CreatePipelineRun(&pipelineRuns[i]); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	load := func(scope string) overviewResponse {
+		rec := authedJSONRequest(t, handler, http.MethodGet, "/api/v1/overview?scope="+scope, token, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("overview %s status = %d, body = %s", scope, rec.Code, rec.Body.String())
+		}
+		var response overviewResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		return response
+	}
+
+	all := load("all")
+	if all.Scope != "all" || all.SyncJobCount != 1 || all.PipelineCount != 1 || all.TotalRuns != 4 {
+		t.Fatalf("all overview = %+v", all)
+	}
+	if all.StatusCounts[store.RunStatusSucceeded] != 2 || all.StatusCounts[store.RunStatusFailed] != 2 ||
+		all.ReadRecords != 150 || all.ReadBytes != 1500 {
+		t.Fatalf("all merged stats = %+v", all)
+	}
+	if len(all.RecentActivities) != 4 || len(all.FailedTargets) != 2 {
+		t.Fatalf("all activities/targets = %+v / %+v", all.RecentActivities, all.FailedTargets)
+	}
+	sources := map[string]bool{}
+	for _, activity := range all.RecentActivities {
+		sources[activity.SourceKind] = true
+	}
+	if !sources[store.AlertSourceDataX] || !sources[store.AlertSourcePipeline] {
+		t.Fatalf("activity sources = %+v", sources)
+	}
+	for _, activity := range all.RecentActivities {
+		if activity.SourceKind == store.AlertSourcePipeline && activity.VersionNumber == 0 {
+			t.Fatalf("pipeline activity missing version: %+v", activity)
+		}
+	}
+	if all.RecentRuns[0].SyncJobName != job.Name {
+		t.Fatalf("legacy recent runs = %+v", all.RecentRuns)
+	}
+
+	datax := load("datax")
+	if datax.TotalRuns != 2 || len(datax.RecentActivities) != 2 ||
+		datax.RecentActivities[0].SourceKind != store.AlertSourceDataX ||
+		len(datax.FailedTargets) != 1 || datax.FailedTargets[0].SourceKind != store.AlertSourceDataX ||
+		datax.PipelineCount != 1 {
+		t.Fatalf("datax overview = %+v", datax)
+	}
+
+	etl := load("etl")
+	if etl.TotalRuns != 2 || len(etl.RecentActivities) != 2 ||
+		etl.RecentActivities[0].SourceKind != store.AlertSourcePipeline ||
+		len(etl.FailedTargets) != 1 || etl.FailedTargets[0].SourceKind != store.AlertSourcePipeline {
+		t.Fatalf("etl overview = %+v", etl)
+	}
+}
+
+func TestOverviewRunningRunsOutsideWindow(t *testing.T) {
+	dataStore := openTestStore(t)
+	_, handler := newTestServerWithStore(t, map[string]string{
+		"index.html": "<html><body>app-shell</body></html>",
+	}, testAuthConfig(t), dataStore)
+	token := loginToken(t, handler, "admin", "secret")
+
+	job := createOverviewJob(t, dataStore, "long-running-datax")
+	jobID := job.ID
+	started := time.Now().Add(-48 * time.Hour)
+	if err := dataStore.CreateJobRun(&store.JobRun{
+		SyncJobID: &jobID, SyncJobName: job.Name, Status: store.RunStatusRunning,
+		Trigger: store.RunTriggerManual, StartedAt: started,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	pipeline := &store.Pipeline{Name: "long-running-etl", SourceID: 1, SinkID: 2}
+	if err := dataStore.CreatePipeline(pipeline); err != nil {
+		t.Fatal(err)
+	}
+	pipelineID := pipeline.ID
+	if err := dataStore.CreatePipelineRun(&store.PipelineRun{
+		PipelineID: &pipelineID, PipelineName: pipeline.Name, VersionNumber: 1,
+		Status: store.PipelineRunStatusRunning, Trigger: store.PipelineRunTriggerManual, StartedAt: started,
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	load := func(scope string) overviewResponse {
+		rec := authedJSONRequest(t, handler, http.MethodGet, "/api/v1/overview?scope="+scope, token, nil)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("overview %s status = %d, body = %s", scope, rec.Code, rec.Body.String())
+		}
+		var response overviewResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &response); err != nil {
+			t.Fatal(err)
+		}
+		return response
+	}
+
+	all := load("all")
+	if all.TotalRuns != 0 || all.RunningRuns != 2 {
+		t.Fatalf("all running = %d, total = %d, want 2/0", all.RunningRuns, all.TotalRuns)
+	}
+	if datax := load("datax"); datax.RunningRuns != 1 {
+		t.Fatalf("datax running = %d, want 1", datax.RunningRuns)
+	}
+	if etl := load("etl"); etl.RunningRuns != 1 {
+		t.Fatalf("etl running = %d, want 1", etl.RunningRuns)
+	}
+}

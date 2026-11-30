@@ -13,7 +13,9 @@ import {
 import type { TableColumnProps } from '@arco-design/web-react'
 import {
   IconCheckCircle,
+  IconClockCircle,
   IconCloseCircle,
+  IconDashboard,
   IconFile,
   IconHistory,
   IconLoading,
@@ -43,10 +45,16 @@ import {
 } from 'recharts'
 import { useMe } from '../../api/auth'
 import { useHealth } from '../../api/health'
-import { useOverview, type Run } from '../../api/runs'
+import {
+  useOverview,
+  type OverviewRecentActivity,
+  type OverviewScope,
+  type OverviewSourceKind,
+  type Run,
+} from '../../api/runs'
 import { useAuth } from '../../auth/AuthContext'
 import RunStatusTag from '../../components/RunStatusTag'
-import { formatBytes, formatCount, formatDuration, formatTime } from '../../utils/format'
+import { formatBytes, formatCount, formatTime, formatTimeShort } from '../../utils/format'
 import styles from './style/index.module.less'
 
 const { Row, Col } = Grid
@@ -64,6 +72,7 @@ const RUN_STATUS_ITEMS: { status: Run['status']; label: string; icon: ReactNode 
   { status: 'failed', label: '失败', icon: <IconCloseCircle /> },
   { status: 'canceled', label: '已取消', icon: <IconMinusCircle /> },
   { status: 'running', label: '运行中', icon: <IconLoading /> },
+  { status: 'queued', label: '排队中', icon: <IconClockCircle /> },
 ]
 
 interface StatisticItemProps {
@@ -91,14 +100,43 @@ function StatisticItem({ icon, title, count, unit, loading }: StatisticItemProps
   )
 }
 
-const SHORTCUTS = [
-  { title: '新建数据源', path: '/data-sources?action=create', icon: <IconPlus /> },
-  { title: '新建任务', path: '/sync-jobs?action=create', icon: <IconSync /> },
-  { title: '导入任务', path: '/sync-jobs?action=import', icon: <IconUpload /> },
-  { title: '运行历史', path: '/runs', icon: <IconHistory /> },
-  { title: '数据源管理', path: '/data-sources', icon: <IconStorage /> },
-  { title: 'datax任务', path: '/sync-jobs', icon: <IconSync /> },
+const SOURCE_META: Record<OverviewSourceKind, { label: string; color: string }> = {
+  datax: { label: 'DataX', color: 'gray' },
+  pipeline: { label: 'ETL', color: 'arcoblue' },
+}
+
+const SCOPE_OPTIONS: { label: string; value: OverviewScope }[] = [
+  { label: '全部', value: 'all' },
+  { label: 'DataX', value: 'datax' },
+  { label: 'ETL', value: 'etl' },
 ]
+
+const SHORTCUTS: Record<OverviewScope, { title: string; path: string; icon: ReactNode }[]> = {
+  all: [
+    { title: '新建数据源', path: '/data-sources?action=create', icon: <IconPlus /> },
+    { title: '新建任务', path: '/sync-jobs?action=create', icon: <IconSync /> },
+    { title: 'Pipelines', path: '/pipelines', icon: <IconPlayArrow /> },
+    { title: 'DataX 历史', path: '/runs', icon: <IconHistory /> },
+    { title: 'ETL 记录', path: '/pipeline-runs', icon: <IconHistory /> },
+    { title: '服务监控', path: '/monitor', icon: <IconDashboard /> },
+  ],
+  datax: [
+    { title: '新建任务', path: '/sync-jobs?action=create', icon: <IconSync /> },
+    { title: '导入任务', path: '/sync-jobs?action=import', icon: <IconUpload /> },
+    { title: '运行历史', path: '/runs', icon: <IconHistory /> },
+    { title: 'datax任务', path: '/sync-jobs', icon: <IconSync /> },
+    { title: '数据集', path: '/datasets', icon: <IconFile /> },
+    { title: '采集任务', path: '/collect-tasks', icon: <IconHistory /> },
+  ],
+  etl: [
+    { title: 'Pipelines', path: '/pipelines', icon: <IconPlayArrow /> },
+    { title: '源与目标', path: '/sources', icon: <IconStorage /> },
+    { title: '调度', path: '/schedules', icon: <IconHistory /> },
+    { title: '运行记录', path: '/pipeline-runs', icon: <IconHistory /> },
+    { title: '服务监控', path: '/monitor', icon: <IconDashboard /> },
+    { title: '数据源管理', path: '/data-sources', icon: <IconStorage /> },
+  ],
+}
 
 const DOC_LINKS = [
   { title: '快速开始', href: 'https://github.com/maousan/go-datax/blob/main/docs/QUICKSTART.md' },
@@ -116,7 +154,8 @@ const ICON_STYLE = { fontSize: 24 }
 
 export default function OverviewPage() {
   const navigate = useNavigate()
-  const overview = useOverview()
+  const [scope, setScope] = useState<OverviewScope>('all')
+  const overview = useOverview(24, scope)
   const health = useHealth()
   const { token } = useAuth()
   const me = useMe(Boolean(token))
@@ -125,8 +164,50 @@ export default function OverviewPage() {
   const data = overview.data
   const successRate = ((data?.successRate ?? 0) * 100).toFixed(1)
   const dailyStats = data?.dailyStats ?? []
-  const failedJobs = data?.failedJobs ?? []
-  const recentRuns = data?.recentRuns ?? []
+  const failedTargets = data?.failedTargets ?? []
+  const recentActivities = data?.recentActivities ?? []
+  const shortcuts = SHORTCUTS[scope]
+
+  const statItems = [
+    {
+      key: 'data-sources',
+      title: '数据源',
+      count: data?.dataSourceCount ?? 0,
+      unit: '个',
+      icon: <IconStorage style={{ ...ICON_STYLE, color: 'rgb(var(--primary-6))' }} />,
+    },
+    ...(scope === 'etl'
+      ? []
+      : [
+          {
+            key: 'datax-jobs',
+            title: 'datax任务',
+            count: data?.syncJobCount ?? 0,
+            unit: '个',
+            icon: <IconSync style={{ ...ICON_STYLE, color: 'rgb(var(--primary-6))' }} />,
+          },
+        ]),
+    ...(scope === 'datax'
+      ? []
+      : [
+          {
+            key: 'pipelines',
+            title: 'Pipelines',
+            count: data?.pipelineCount ?? 0,
+            unit: '个',
+            icon: (
+              <IconPlayArrow style={{ ...ICON_STYLE, color: STATUS_META.succeeded.color }} />
+            ),
+          },
+        ]),
+    {
+      key: 'running',
+      title: '当前运行中',
+      count: data?.runningRuns ?? 0,
+      unit: '个',
+      icon: <IconPlayArrow style={{ ...ICON_STYLE, color: STATUS_META.running.color }} />,
+    },
+  ]
 
   const statusData = useMemo(() => {
     if (!data) return []
@@ -147,40 +228,80 @@ export default function OverviewPage() {
       ? { color: 'green', text: '服务正常' }
       : { color: 'gray', text: '服务连接中' }
 
-  const recentRunColumns: TableColumnProps<Run>[] = [
+  const recentActivityColumns: TableColumnProps<OverviewRecentActivity>[] = [
     {
       title: '编号',
       dataIndex: 'id',
-      width: 80,
-      render: (id: number) => <Link onClick={() => navigate(`/runs/${id}`)}>#{id}</Link>,
+      width: 64,
+      render: (id: number, activity) => (
+        <Link
+          onClick={() =>
+            navigate(activity.sourceKind === 'pipeline' ? `/pipeline-runs/${id}` : `/runs/${id}`)
+          }
+          style={{ whiteSpace: 'nowrap' }}
+        >
+          #{id}
+        </Link>
+      ),
     },
     {
-      title: '任务',
-      dataIndex: 'syncJobName',
+      title: '来源',
+      dataIndex: 'sourceKind',
+      width: 68,
+      render: (kind: OverviewSourceKind) => (
+        <Tag color={SOURCE_META[kind].color}>{SOURCE_META[kind].label}</Tag>
+      ),
+    },
+    {
+      title: '名称',
+      dataIndex: 'name',
       ellipsis: true,
-      render: (name: string, run) =>
-        run.syncJobId ? (
-          <Link onClick={() => navigate(`/sync-jobs/${run.syncJobId}`)}>{name}</Link>
-        ) : (
-          name
-        ),
+      render: (name: string, activity) => (
+        <Space size={4}>
+          {activity.entityId ? (
+            <Link
+              onClick={() =>
+                navigate(
+                  activity.sourceKind === 'pipeline'
+                    ? `/pipelines/${activity.entityId}`
+                    : `/sync-jobs/${activity.entityId}`,
+                )
+              }
+            >
+              {name}
+            </Link>
+          ) : (
+            name
+          )}
+          {activity.sourceKind === 'pipeline' && activity.versionNumber > 0 ? (
+            <Tag>v{activity.versionNumber}</Tag>
+          ) : null}
+        </Space>
+      ),
     },
     {
       title: '状态',
       dataIndex: 'status',
-      width: 100,
+      width: 84,
       render: (status: Run['status']) => <RunStatusTag status={status} />,
+    },
+    {
+      title: '读取 / 写入',
+      width: 112,
+      render: (_, activity) =>
+        activity.sourceKind === 'pipeline'
+          ? `${formatCount(activity.readRecords)} / ${formatCount(activity.writeRecords)}`
+          : `${formatCount(activity.readRecords)} / -`,
     },
     {
       title: '开始时间',
       dataIndex: 'startedAt',
-      width: 170,
-      render: (value: string) => formatTime(value),
-    },
-    {
-      title: '耗时',
-      width: 100,
-      render: (_, run) => formatDuration(run.startedAt, run.finishedAt),
+      width: 112,
+      render: (value: string) => (
+        <span title={formatTime(value)} style={{ whiteSpace: 'nowrap' }}>
+          {formatTimeShort(value)}
+        </span>
+      ),
     },
   ]
 
@@ -188,38 +309,30 @@ export default function OverviewPage() {
     <div className={styles.wrapper}>
       <div className={styles.left}>
         <Card>
-          <Typography.Title heading={5} style={{ marginTop: 0 }}>
-            欢迎回来，{me.data?.username ?? 'admin'}
-          </Typography.Title>
+          <div className={styles['welcome-header']}>
+            <Typography.Title heading={5} style={{ margin: 0 }}>
+              欢迎回来，{me.data?.username ?? 'admin'}
+            </Typography.Title>
+            <Radio.Group
+              type="button"
+              value={scope}
+              onChange={(value) => setScope(value as OverviewScope)}
+              options={SCOPE_OPTIONS}
+            />
+          </div>
 
           <Row gutter={16} style={{ marginTop: 20, marginBottom: 16 }}>
-            <Col span={8}>
-              <StatisticItem
-                icon={<IconStorage style={{ ...ICON_STYLE, color: 'rgb(var(--primary-6))' }} />}
-                title="数据源"
-                count={data?.dataSourceCount ?? 0}
-                unit="个"
-                loading={overview.isLoading}
-              />
-            </Col>
-            <Col span={8}>
-              <StatisticItem
-                icon={<IconSync style={{ ...ICON_STYLE, color: 'rgb(var(--primary-6))' }} />}
-                title="datax任务"
-                count={data?.syncJobCount ?? 0}
-                unit="个"
-                loading={overview.isLoading}
-              />
-            </Col>
-            <Col span={8}>
-              <StatisticItem
-                icon={<IconPlayArrow style={{ ...ICON_STYLE, color: STATUS_META.running.color }} />}
-                title="运行中"
-                count={data?.runningRuns ?? 0}
-                unit="个"
-                loading={overview.isLoading}
-              />
-            </Col>
+            {statItems.map((item) => (
+              <Col key={item.key} span={24 / statItems.length}>
+                <StatisticItem
+                  icon={item.icon}
+                  title={item.title}
+                  count={item.count}
+                  unit={item.unit}
+                  loading={overview.isLoading}
+                />
+              </Col>
+            ))}
           </Row>
 
           <Row gutter={16}>
@@ -355,14 +468,23 @@ export default function OverviewPage() {
             <Typography.Title heading={6} style={{ margin: 0 }}>
               最近运行
             </Typography.Title>
-            <Link onClick={() => navigate('/runs')}>查看更多</Link>
+            {scope === 'all' ? (
+              <Space size={12}>
+                <Link onClick={() => navigate('/runs')}>DataX 运行</Link>
+                <Link onClick={() => navigate('/pipeline-runs')}>ETL 运行</Link>
+              </Space>
+            ) : (
+              <Link onClick={() => navigate(scope === 'etl' ? '/pipeline-runs' : '/runs')}>
+                查看更多
+              </Link>
+            )}
           </div>
-          <Table<Run>
-            rowKey="id"
+          <Table<OverviewRecentActivity>
+            rowKey={(activity) => `${activity.sourceKind}-${activity.id}`}
             tableLayoutFixed
             size="small"
-            columns={recentRunColumns}
-            data={recentRuns}
+            columns={recentActivityColumns}
+            data={recentActivities}
             loading={overview.isLoading}
             pagination={false}
             noDataElement={<span>还没有运行记录</span>}
@@ -461,7 +583,7 @@ export default function OverviewPage() {
             </Typography.Title>
           </div>
           <div className={styles.shortcuts}>
-            {SHORTCUTS.map((shortcut) => (
+            {shortcuts.map((shortcut) => (
               <div
                 key={shortcut.title}
                 className={styles.shortcut}
@@ -481,23 +603,37 @@ export default function OverviewPage() {
             </Typography.Title>
             <Typography.Text type="secondary">近 7 天</Typography.Text>
           </div>
-          {failedJobs.length === 0 ? (
+          {failedTargets.length === 0 ? (
             <Empty description="近 7 天没有失败" />
           ) : (
-            failedJobs.map((job) => (
-              <div key={job.jobId} className={styles['service-line']}>
-                <Link
-                  onClick={() => navigate(`/sync-jobs/${job.jobId}`)}
-                  style={{
-                    maxWidth: 160,
-                    overflow: 'hidden',
-                    whiteSpace: 'nowrap',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {job.jobName}
-                </Link>
-                <Tag color="red">{job.failures} 次</Tag>
+            failedTargets.map((target) => (
+              <div
+                key={`${target.sourceKind}-${target.entityId}`}
+                className={styles['service-line']}
+              >
+                <Space size={6} style={{ minWidth: 0 }}>
+                  <Tag color={SOURCE_META[target.sourceKind].color}>
+                    {SOURCE_META[target.sourceKind].label}
+                  </Tag>
+                  <Link
+                    onClick={() =>
+                      navigate(
+                        target.sourceKind === 'pipeline'
+                          ? `/pipelines/${target.entityId}`
+                          : `/sync-jobs/${target.entityId}`,
+                      )
+                    }
+                    style={{
+                      maxWidth: 124,
+                      overflow: 'hidden',
+                      whiteSpace: 'nowrap',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {target.name}
+                  </Link>
+                </Space>
+                <Tag color="red">{target.failures} 次</Tag>
               </div>
             ))
           )}

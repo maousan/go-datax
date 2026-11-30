@@ -3,6 +3,13 @@
   width: 100%;
 }
 
+.welcome-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
 .left {
   width: calc(100% - 296px);
   margin-right: 16px;
@@ -91,6 +98,10 @@
   padding: 16px;
   border-radius: 6px;
   background: var(--color-fill-2);
+}
+
+.run-count:last-child:nth-child(odd) {
+  grid-column: span 2;
 }
 
 .run-count-icon {

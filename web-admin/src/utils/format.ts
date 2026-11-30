@@ -4,6 +4,14 @@ export function formatTime(value?: string | null): string {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleString('zh-CN')
 }
 
+export function formatTimeShort(value?: string | null): string {
+  if (!value) return '-'
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  const pad = (part: number) => String(part).padStart(2, '0')
+  return `${pad(date.getMonth() + 1)}/${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`
+}
+
 export function formatCount(value?: number | null): string {
   if (value == null || !Number.isFinite(value)) return '-'
   return value.toLocaleString('zh-CN')

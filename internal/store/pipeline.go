@@ -49,6 +49,13 @@ type PipelineVersion struct {
 	CreatedAt               time.Time
 }
 
+// CountPipelines returns the number of Pipeline drafts.
+func (s *Store) CountPipelines() (int64, error) {
+	var count int64
+	err := s.db.Model(&Pipeline{}).Count(&count).Error
+	return count, err
+}
+
 // ListPipelines returns pipelines ordered by name.
 func (s *Store) ListPipelines(query string) ([]Pipeline, error) {
 	var result []Pipeline

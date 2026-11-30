@@ -116,9 +116,35 @@ export interface OverviewFailedJob {
   failures: number
 }
 
+export type OverviewScope = 'all' | 'datax' | 'etl'
+export type OverviewSourceKind = 'datax' | 'pipeline'
+
+export interface OverviewFailedTarget {
+  sourceKind: OverviewSourceKind
+  entityId: number
+  name: string
+  failures: number
+}
+
+export interface OverviewRecentActivity {
+  sourceKind: OverviewSourceKind
+  id: number
+  name: string
+  entityId: number | null
+  status: RunStatus
+  trigger: string
+  startedAt: string
+  finishedAt: string | null
+  readRecords: number
+  writeRecords: number
+  versionNumber: number
+}
+
 export interface Overview {
   dataSourceCount: number
   syncJobCount: number
+  pipelineCount: number
+  scope: OverviewScope
   windowHours: number
   totalRuns: number
   successRate: number
@@ -128,14 +154,18 @@ export interface Overview {
   readRecords: number
   readBytes: number
   dailyStats: OverviewDailyStat[]
+  /** @deprecated 使用 failedTargets；保留以兼容旧管理台。 */
   failedJobs: OverviewFailedJob[]
+  failedTargets: OverviewFailedTarget[]
+  /** @deprecated 使用 recentActivities；保留以兼容旧管理台。 */
   recentRuns: Run[]
+  recentActivities: OverviewRecentActivity[]
 }
 
-export function useOverview(hours = 24) {
+export function useOverview(hours = 24, scope: OverviewScope = 'all') {
   return useQuery({
-    queryKey: ['overview', hours],
-    queryFn: () => apiGet<Overview>(`/api/v1/overview?hours=${hours}`),
+    queryKey: ['overview', hours, scope],
+    queryFn: () => apiGet<Overview>(`/api/v1/overview?hours=${hours}&scope=${scope}`),
     refetchInterval: 5000,
   })
 }
